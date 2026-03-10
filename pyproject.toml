@@ -1,0 +1,45 @@
+[build-system]
+requires = [
+    "gitpython > 3",
+    "setuptools > 70",
+    "setuptools_scm[toml] > 8",
+    "wheel > 0",
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gdps_optical_model"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib > 3",
+    "numpy >= 1.24",
+    "pandas > 2",
+    "pytest > 8",
+    "pyyaml > 6",
+    "scipy > 1",
+]
+dynamic=["version"]
+authors = [
+  {name = "Vihang Mehta", email = "vmehta@ipac.caltech.edu"},
+]
+description = "WFI grism/prism optical model as defined for the SSC GDPS pipeline"
+readme = "README.md"
+classifiers = [
+  "Development Status :: 1 - Beta",
+  "Topic :: Scientific/Engineering",
+  "Programming Language :: Python"
+]
+
+[project.optional-dependencies]
+dev=[
+    "black > 24",
+    "pylint > 3",
+    "sphinx > 7",
+    "sphinx-rtd-theme > 1",
+]
+
+[tool.setuptools.package-data]
+"*" = ["*.dat", "*.txt", "*.csv", "*.json", "*.config", "*.yaml"]
+
+[tool.black]
+line-length=80
