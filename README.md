@@ -66,6 +66,11 @@ The dictionary returned by `get_beam_trace()` contains the following information
     - `trace_sca_x`, `trace_sca_y` [px]
     - `trace_mpa_x`, `trace_mpa_y` [mm]
     - `trace_fpa_x`, `trace_fpa_y` [deg]
+    - `trace_wvl` gives the corresponding wavelength (_user-defined_)
 
     Note: these are returned as $M \times N$ arrays, where $N$ is the length of the wavelength array (`model.wl_grid`) and $M$ is the _user-defined_ `width` parameter
 - Spectral trace coefficients `crv` (spectral curvature) and `ids` (inverse dispersion solution) evaluated at the reference source position; used internally for GDPS
+
+---
+
+If you have any questions, please reach out to V. Mehta and/or G. Walth (SSC @ IPAC).
