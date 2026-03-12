@@ -29,6 +29,8 @@ class RomanOpticalModel:
 
     def __init__(self, config_file=None, old_format=False):
 
+        # DO NOT USE for most cases
+        # This is a flag for backwards compatibility to older config version
         self.old_format = old_format
 
         # Load the specified model file (YAML format)
