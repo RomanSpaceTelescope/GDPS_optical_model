@@ -31,6 +31,8 @@ The `RomanDetectorCoordinates` class available in the utilities (and also availa
 - MPA<-->FPA: `convert_mpa_to_fpa`, `convert_fpa_to_mpa`
 
 ## Basic Usage
+A notebook showing a working demo is included under `GDPS_optical_model/notebooks` but the basic use case is outlined below.
+
 You can load the grism and prism config files available in the `gdps_optical_model/config` directory as follows:
 
     from roman_gdps_optical_model import RomanOpticalModel
