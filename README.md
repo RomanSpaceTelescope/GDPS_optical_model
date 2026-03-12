@@ -49,12 +49,12 @@ For a given on-sky source position (`src_ra`,`src_dec`) and a defined target WFI
 
 ***Important note***: The `calculate_fpa_pos()` function is being improved to properly handle the calculations at high declinations and also for the large FoV of Roman.
 
-Note that `PA` of 60 deg here translates to the WFI footprint being oriented North-up (see [this RDox page](https://roman-docs.stsci.edu/data-handbook/wfi-data-levels-and-products/coordinate-systems) for more info).
+Note that `PA` of 60 degrees here translates to the WFI footprint being oriented North-up (see [this RDox page](https://roman-docs.stsci.edu/data-handbook/wfi-data-levels-and-products/coordinate-systems) for more info).
 
 Users can also define a spatial width for their sources using a `width` argument. For higher order spectral traces, use the `order` argument in `get_beam_trace()`.
 
 ### Important NOTE about wavelength grid/resolution
-By default the wavelength grid (`wl_grid`) is set to use 20 grid points equally spaced spanning the full wavelength range of the corresponding optical element defined in microns [$\mu m$]. However, a user can ***override*** this setting by defining their own grid. To do this, set the `model.wl_grid` attribute to your desired value before computing the spectral trace solution.
+By default the wavelength grid (`wl_grid`) is set to use 20 grid points equally spaced spanning the full wavelength range of the corresponding optical element defined in microns [$\mu$ m]. However, a user can ***override*** this setting by defining their own grid. To do this, set the `model.wl_grid` attribute to your desired value before computing the spectral trace solution.
 
 ## Spectral trace information
 The dictionary returned by `get_beam_trace()` contains the following information:
