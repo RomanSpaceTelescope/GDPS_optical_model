@@ -150,9 +150,7 @@ class RomanOpticalModel:
         """
         return int(np.ceil(width))
 
-    def _get_beam_coeff(
-        self, xref_fpa, yref_fpa, sca=None, width=1, order="1"
-    ):  # pylint: disable=too-many-positional-arguments
+    def _get_beam_coeff(self, xref_fpa, yref_fpa, sca=None, width=1, order="1"):
         """
         Computes the reference pixel location of the trace for the source
         position as well as the wavelength soln and curvature coefficients
@@ -216,9 +214,7 @@ class RomanOpticalModel:
             "ids": ids,
         }
 
-    def _get_beam_trace(
-        self, xref_fpa, yref_fpa, sca=None, width=1, order="1"
-    ):  # pylint: disable=too-many-positional-arguments
+    def _get_beam_trace(self, xref_fpa, yref_fpa, sca=None, width=1, order="1"):
         """
         Main workhorse function to produce the full trace (x, y, wavelength)
         using the coefficients from _get_beam_coeff()
@@ -283,7 +279,7 @@ class RomanOpticalModel:
 
     def get_beam_trace_wl(
         self, xpos, ypos, xref_fpa, yref_fpa, sca=None, width=25, order="1"
-    ):  # pylint: disable=too-many-positional-arguments
+    ):
         """
         Inverts beam trace solution returning wavelength at a given pixel
         for a reference position and source width

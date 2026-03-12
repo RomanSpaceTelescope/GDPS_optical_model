@@ -3,13 +3,15 @@
 import pytest
 from importlib.resources import files
 
-from gdps_optical_model import RomanOpticalModel
+from roman_gdps_optical_model import RomanOpticalModel
 
 pytest.grism_optical_model_config = str(
-    files("gdps_optical_model") / "config/Roman_grism_OpticalModel_v0.8.yaml"
+    files("roman_gdps_optical_model")
+    / "config/Roman_grism_OpticalModel_v0.8.yaml"
 )
 pytest.prism_optical_model_config = str(
-    files("gdps_optical_model") / "config/Roman_prism_OpticalModel_v0.8.yaml"
+    files("roman_gdps_optical_model")
+    / "config/Roman_prism_OpticalModel_v0.8.yaml"
 )
 
 

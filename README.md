@@ -1,11 +1,12 @@
 # GDPS Optical Model
 This repository serves the WFI grism and prism optical model as it is defined for the SSC Grism/prism Data Processing System (GDPS) pipeline. This information is derived using Roman TVAC2 data (also available via [RST_WFI_optical_model](https://github.com/RomanSpaceTelescope/RST_WFI_optical_model)) but is packaged in the specific format required by the GDPS pipeline.
 
-
 ## Important Notes
 - This is a non-public beta test which is open through access to this private git repo.
 - Data and software here provide representative interfaces and performance but should not be used in publications without approval from the GDPS team at SSC (IPAC).
 - This codebase will be made public in the long term after all functionality has been throughly vetted and adequately refined.
+
+This codebase was developed as part of the Roman Science Support Center (SSC) at IPAC, Caltech.
 
 ## Installation
 You can install this package with `pip` as follows:
@@ -20,7 +21,7 @@ The GDPS optical model uses three coordinate systems:
 - MPA: the detector plane coordinates defined in `mm`
 - SCA: the detector chip coordinates defined in `px`
 
-<img src="docs/gdps_coord_sys.png" width="600"/>
+<img src="docs/roman_gdps_coord_sys.png" width="600"/>
 
 ## Utility tools
 
@@ -32,7 +33,7 @@ The `RomanDetectorCoordinates` class available in the utilities (and also availa
 ## Basic Usage
 You can load the grism and prism config files available in the `gdps_optical_model/config` directory as follows:
 
-    from gdps_optical_model import RomanOpticalModel
+    from roman_gdps_optical_model import RomanOpticalModel
     model = RomanOpticalModel(config_file="Roman_grism_OpticalModel_v0.8.yaml")
 
 For a given on-sky source position (`src_ra`,`src_dec`) and a defined target WFI_CEN pointing (`ptg_ra`, `ptg_dec`, `ptg_pa`), the corresponding spectral trace information can be calculated as follows:
@@ -45,6 +46,8 @@ For a given on-sky source position (`src_ra`,`src_dec`) and a defined target WFI
         pointing_pa=ptg_pa,
     )
     trace_info = model.get_beam_trace(xref_fpa=fpa_x, yref_fpa=fpa_y)
+
+***Important note***: The `calculate_fpa_pos()` function is being improved to properly handle the calculations at high declinations and also for the large FoV of Roman.
 
 Note that `PA` of 60 deg here translates to the WFI footprint being oriented North-up (see [this RDox page](https://roman-docs.stsci.edu/data-handbook/wfi-data-levels-and-products/coordinate-systems) for more info).
 

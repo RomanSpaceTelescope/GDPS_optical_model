@@ -29,7 +29,7 @@ class RomanDetectorCoordinates:
         plate_scale,
         xy_centers,
         old_format=False,
-    ):  # pylint: disable=too-many-positional-arguments
+    ):
         ### Basic parameters
         self.naxis1 = naxis1
         self.naxis2 = naxis2
@@ -73,7 +73,7 @@ class RomanDetectorCoordinates:
 
     def define_sca_polygons(
         self, lw=2, facecolor="none", edgecolor="k", alpha=0.9, zorder=10
-    ):  # pylint: disable=too-many-positional-arguments
+    ):
         """
         Defines the SCA locations on the MPA (in mm) and their sizes (in pix)
         """
@@ -118,12 +118,17 @@ class RomanDetectorCoordinates:
 
     def calculate_fpa_pos(
         self, ra, dec, pointing_ra, pointing_dec, pointing_pa
-    ):  # pylint: disable=too-many-positional-arguments
+    ):
         """
         Returns the FPA (x,y) position for given ra, dec and pointing
         The pointing_pa is defined as the orientation angle of the L2 image
         relative to the on-sky north-up, east-left WCS
         Units are in 'deg'
+
+        NOTE: This is a first implementation of this function. There are
+        some improvements to be made to ensure proper functionality at
+        higher declinations (particularly near the poles) and also for
+        Roman's large FoV.
         """
         ra, dec = np.atleast_1d(ra), np.atleast_1d(dec)
 
