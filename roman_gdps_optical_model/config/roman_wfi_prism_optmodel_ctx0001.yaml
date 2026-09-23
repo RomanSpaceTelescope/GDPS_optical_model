@@ -1,28 +1,28 @@
 roman:
   meta:
     # Metadata information
-    product_type: wfi_calibration_optmodel
-    filename: Roman_prism_OpticalModel_v0.8.yaml
-    file_date: 2025-09-17T00:00:00
+    product_type: wfi_calibration_optical_model
+    filename: roman_wfi_prism_optmodel_ctx0001.yaml
+    file_date: 2026-08-30T00:00:00
     origin: IPAC/SSC
     telescope: ROMAN
     instrument: WFI
-    version_cdp_software: 4.0.0
+    version_cdp_software: 5.1.0
     optical_element: prism
     reftype: optmodel
-    useafter:  2020-01-01T00:00:00
-    author: V. Mehta
-    description: TVAC-derived optical model
+    useafter:  2020-02-01T00:00:00
+    author: G.Walth,V. Mehta
+    description: Roman WFI Spectroscopic Optical Model
     pedigree: GROUND
     detector: WFI01,WFI02,WFI03,WFI04,WFI05,WFI06,WFI07,WFI08,WFI09,WFI10,WFI11,WFI12,WFI13,WFI14,WFI15,WFI16,WFI17,WFI18
-    history: null
+    history: The zero-day optical model reference was generated based on the WFI design model provided by the project (GSFC), which also incorporates the testing data from TVAC2 to update the original design model.
     unit_wl: micron
-    spec_context: null
+    spec_context: 1
     calibration_filenames:
-      sflat: null
-      relflux: null
-      absflux: null
-      specpsf: null
+      sflat: roman_wfi_prism_sflat_0001.asdf
+      relflux: roman_wfi_prism_relflux_0001.asdf
+      absflux: roman_wfi_prism_absflux_0001.asdf
+      specpsf: roman_wfi_prism_specpsf_0001.asdf
 
   detector_model:
     # Detector specifics
