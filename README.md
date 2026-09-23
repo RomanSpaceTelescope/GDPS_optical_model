@@ -49,7 +49,7 @@ For a given on-sky source position (`src_ra`,`src_dec`) and a defined target WFI
     )
     trace_info = model.get_beam_trace(xref_fpa=fpa_x, yref_fpa=fpa_y)
 
-***Important note***: The `calculate_fpa_pos()` function is being improved to properly handle the calculations at high declinations and also for the large FoV of Roman.
+<!-- ***Important note***: The `calculate_fpa_pos()` function is being improved to properly handle the calculations at high declinations and also for the large FoV of Roman. -->
 
 Note that `PA` of 60 degrees here translates to the WFI footprint being oriented North-up (see [this RDox page](https://roman-docs.stsci.edu/data-handbook/wfi-data-levels-and-products/coordinate-systems) for more info).
 
