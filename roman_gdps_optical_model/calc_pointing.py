@@ -128,9 +128,9 @@ def wfi_cen_pointing(
     pa_v3,
     k,
     *,
-    v2_ref=1686.548,
-    v3_ref=-1014.664,
-    v3_idl_y_angle=-60.14113,
+    v2_ref=WFI_CEN_INFLIGHT_20261013["v2_ref"],
+    v3_ref=WFI_CEN_INFLIGHT_20261013["v3_ref"],
+    v3_idl_y_angle=WFI_CEN_INFLIGHT_20261013["v3_idl_y_angle"],
     parity=-1,
 ):
     """Sky position of WFI_CEN and the PA of its +Y_idl axis, from an exposure's V1 keywords.
