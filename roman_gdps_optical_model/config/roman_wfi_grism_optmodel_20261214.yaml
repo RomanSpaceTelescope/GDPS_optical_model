@@ -10,7 +10,7 @@ roman:
     version_cdp_software: 5.2.0
     optical_element: grism
     reftype: optmodel
-    useafter:  2020-09-30T00:00:00
+    useafter:  2026-09-30T00:00:00
     author: G.Walth,V. Mehta
     description: Roman WFI Spectroscopic Optical Model
     pedigree: INFLIGHT
