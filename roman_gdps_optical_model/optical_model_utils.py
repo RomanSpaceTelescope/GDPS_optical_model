@@ -8,9 +8,10 @@ Author: Vihang Mehta (SSC @ IPAC)
 
 import warnings
 import numpy as np
-import pandas as pd
 
+from numpy.polynomial.polynomial import polyval2d
 from matplotlib.patches import Rectangle
+from .calc_pointing import sky_to_field
 
 
 class RomanDetectorCoordinates:
@@ -28,8 +29,8 @@ class RomanDetectorCoordinates:
         pixel_scale,
         plate_scale,
         xy_centers,
-        old_format=False,
-    ):
+        chip_distortion=None,
+    ):  # pylint: disable=too-many-positional-arguments
         ### Basic parameters
         self.naxis1 = naxis1
         self.naxis2 = naxis2
@@ -39,23 +40,11 @@ class RomanDetectorCoordinates:
         self.pixel_scale = pixel_scale
         self.plate_scale = plate_scale
         self.xy_centers = xy_centers
+        self.chip_distortion = chip_distortion
 
-        self.old_format = old_format
-
-        if isinstance(self.xy_centers, dict):
-            ### Convert the dictionary of (x,y) centers to a table
-            self.sca_list = np.array(
-                sorted(list(self.xy_centers.keys())),
-                dtype=int,
-            )
-            self.xy_centers_tbl = pd.DataFrame(
-                self.xy_centers, index=["x", "y"]
-            ).T
-        elif isinstance(self.xy_centers, pd.DataFrame):
-            self.sca_list = self.xy_centers.index.to_numpy()
-            self.xy_centers_tbl = self.xy_centers
-        else:
-            raise Exception("Provide xy_centers as a dict or pd.Dataframe")
+        if not isinstance(self.xy_centers, dict):
+            raise Exception("Provide xy_centers as a dict.")
+        self.sca_list = np.array(list(self.xy_centers.keys()))
 
         ### Define the Polygons for each SCA
         self.sca_polygons = self.define_sca_polygons()
@@ -64,16 +53,15 @@ class RomanDetectorCoordinates:
         """
         Returns the center(s) for given SCAs
         """
-        xcen = self.xy_centers_tbl.loc[sca, "x"]
-        ycen = self.xy_centers_tbl.loc[sca, "y"]
-        if len(np.atleast_1d(sca)) > 1:
-            return xcen.to_numpy(), ycen.to_numpy()
-        else:
-            return xcen, ycen
+        if np.ndim(sca) == 0:
+            return self.xy_centers[sca][0], self.xy_centers[sca][1]
+        xcen = np.array([self.xy_centers[s][0] for s in sca])
+        ycen = np.array([self.xy_centers[s][1] for s in sca])
+        return xcen, ycen
 
     def define_sca_polygons(
         self, lw=2, facecolor="none", edgecolor="k", alpha=0.9, zorder=10
-    ):
+    ):  # pylint: disable=too-many-positional-arguments
         """
         Defines the SCA locations on the MPA (in mm) and their sizes (in pix)
         """
@@ -102,141 +90,42 @@ class RomanDetectorCoordinates:
             )
         return sca_polygons
 
-    def get_pa_rotation(self, pa):
-        """
-        Returns the rotation matrix for given rotation pa
-        Units are in 'deg'
-        """
-        # on-sky PA to focal plane coordinate system
-        theta = np.deg2rad(pa - 60)
-        return np.array(
-            [
-                [np.cos(theta), -np.sin(theta)],
-                [np.sin(theta), np.cos(theta)],
-            ]
-        )
-
-    def calculate_fpa_pos_old(
-        self, ra, dec, pointing_ra, pointing_dec, pointing_pa
+    def calculate_fpa_pos(
+        self, ra, dec, pointing_ra, pointing_dec, pointing_pa, va_scale_factor
     ):
         """
-        Returns the FPA (x,y) position for given ra, dec and pointing
-        The pointing_pa is defined as the orientation angle of the L2 image
-        relative to the on-sky north-up, east-left WCS
-        Units are in 'deg'
-
-        NOTE: This is a first implementation of this function. There are
-        some improvements to be made to ensure proper functionality at
-        higher declinations (particularly near the poles) and also for
-        Roman's large FoV.
-
-        Function now deprecated; see `calculate_fpa_pos` for the updated implementation.
-        """
-        ra, dec = np.atleast_1d(ra), np.atleast_1d(dec)
-
-        dx = (ra - pointing_ra) * np.cos(np.deg2rad(dec))
-        dy = dec - pointing_dec
-        xy = np.vstack([dx, dy])
-
-        rot_matrix = self.get_pa_rotation(pa=pointing_pa)
-        xy = rot_matrix @ xy
-
-        xfpa = xy[0, :]
-        yfpa = xy[1, :]
-
-        return xfpa, yfpa
-
-    def calculate_fpa_pos(self, ra, dec, pointing_ra, pointing_dec, pointing_pa=0.0, focal_pa=-60.0):
-        """
-        Project (ra, dec) onto a tangent plane at a reference pointing.
-
-        Uses the gnomonic (tangent-plane) projection with an optional
-        position-angle rotation and focal plane rotation.
+        Calculates the FPA (Focal Plane Array) position for a given sky coordinate (RA, Dec)
+        based on the pointing information and velocity aberration scale factor.
 
         Parameters
         ----------
-        ra, dec : array_like
-            Right ascension and declination of the source(s) in degrees.
-        pointing_ra, pointing_dec : float
-            Reference point (field center) in degrees.
-        pointing_pa : float, optional
-            Position angle in degrees, measured East of North (default 0).
-        focal_pa : float, optional
-            Physical orientation of the focal plane coordinate system in
-            degrees, measured East of North relative to the telescope
-            (default -60).  For example, -60 means the focal plane axes
-            are rotated 60° West of the telescope's V3 axis.  The total
-            sky orientation is PA + focal_pa; the code applies the inverse
-            rotation -(PA + focal_pa) to transform sky coordinates into
-            the focal plane frame.
+        ra : float
+            Right Ascension of the target in degrees.
+        dec : float
+            Declination of the target in degrees.
+        pointing_ra : float
+            RA of the pointing in degrees.
+        pointing_dec : float
+            Dec of the pointing in degrees.
+        pointing_pa : float
+            Position angle of the pointing in degrees.
+        va_scale_factor : float
+            Velocity aberration scale factor from meta.velocity_aberration.scale_factor.
 
         Returns
         -------
-        x, y : ndarray
-            Focal-plane coordinates in degrees.  With PA=0 and focal_pa=0,
-            x points East and y points North.
+        tuple
+            FPA coordinates (x, y) in the detector plane.
         """
-        # Convert everything to radians
-        ra_rad = np.deg2rad(np.asarray(ra, dtype=float))
-        dec_rad = np.deg2rad(np.asarray(dec, dtype=float))
-        ra0 = np.deg2rad(pointing_ra)
-        dec0 = np.deg2rad(pointing_dec)
-        pa = np.deg2rad(-(pointing_pa + focal_pa))
 
-        # ------------------------------------------------------------------
-        # Step 1 + 2a: Shift RA so the reference point is at RA = 0,
-        # then convert to 3D Cartesian coordinates on the unit sphere.
-        # ------------------------------------------------------------------
-        da = ra_rad - ra0  # relative RA
-        cos_dec = np.cos(dec_rad)
-        x = cos_dec * np.cos(da)
-        y = cos_dec * np.sin(da)
-        z = np.sin(dec_rad)
-
-        # ------------------------------------------------------------------
-        # Step 2b: Rotate about the y-axis by angle = dec0 - pi/2
-        # to bring the reference point (which is now at dec=dec0, RA=0)
-        # to the North Pole.
-        #
-        # The rotation angle is  theta_y = dec0 - pi/2, so:
-        #   cos(theta_y) =  cos(dec0 - pi/2) =  sin(dec0)
-        #   sin(theta_y) =  sin(dec0 - pi/2) = -cos(dec0)
-        # ------------------------------------------------------------------
-        sin_dec0 = np.sin(dec0)
-        cos_dec0 = np.cos(dec0)
-
-        # Apply R_y(dec0 - pi/2):
-        #   x' =  cos(theta_y) * x + sin(theta_y) * z =  sin(dec0)*x - cos(dec0)*z
-        #   y' =  y                                     (unchanged)
-        #   z' = -sin(theta_y) * x + cos(theta_y) * z =  cos(dec0)*x + sin(dec0)*z
-        xr = sin_dec0 * x - cos_dec0 * z
-        yr = y
-        zr = cos_dec0 * x + sin_dec0 * z
-
-        # ------------------------------------------------------------------
-        # Step 3: Gnomonic projection onto the tangent plane at the pole.
-        # The y-axis rotation leaves yr pointing East, and xr points -Dec.
-        # So to get xi=East, eta=North:
-        #   xi  =  yr / zr   (East)
-        #   eta = -xr / zr   (North)
-        # ------------------------------------------------------------------
-        xi = yr / zr
-        eta = -xr / zr
-
-        # ------------------------------------------------------------------
-        # Step 4: Rotate by -(PA + focal_pa).
-        # The FPA is oriented at (PA + focal_pa) on the sky. To transform
-        # from sky to FPA, we apply the inverse: -(PA + focal_pa).
-        # The matrix [cos, sin; -sin, cos] rotates N toward E for positive
-        # angles.
-        # ------------------------------------------------------------------
-        cos_pa = np.cos(pa)
-        sin_pa = np.sin(pa)
-        x_out = cos_pa * xi + sin_pa * eta
-        y_out = -sin_pa * xi + cos_pa * eta
-
-        # Convert from radians to degrees
-        return np.rad2deg(x_out), np.rad2deg(y_out)
+        return sky_to_field(
+            ra=ra,
+            dec=dec,
+            pointing_ra=pointing_ra,
+            pointing_dec=pointing_dec,
+            pointing_pa=pointing_pa,
+            va_scale_factor=va_scale_factor,
+        )
 
     def match_pos_to_sca(self, xmpa, ympa):
         """
@@ -259,32 +148,155 @@ class RomanDetectorCoordinates:
         sca_match = np.zeros(len(xmpa), dtype=int)
         sca_match[i] = self.sca_list[j]
 
+        xcens = np.array([self.xy_centers[sca][0] for sca in self.sca_list])
         for i in range(len(xmpa)):
             if sca_match[i] == 0:
                 warnings.warn("No matching SCA; returning closest one.")
-                xdist = np.abs(xmpa[i] - self.xy_centers_tbl["x"].to_numpy())
+                xdist = np.abs(xmpa[i] - xcens)
                 sca_column = self.sca_list[np.argsort(xdist)[:3]]
-                ydist = np.abs(
-                    ympa[i]
-                    - self.xy_centers_tbl.loc[sca_column, "y"].to_numpy()
+                ycens = np.array(
+                    [self.xy_centers[sca][1] for sca in sca_column]
                 )
+                ydist = np.abs(ympa[i] - ycens)
                 sca_match[i] = sca_column[np.argmin(ydist)]
 
         return sca_match if len(xmpa) > 1 else sca_match[0]
 
-    def convert_sca_to_mpa(self, xsca, ysca, sca):
+    def get_valid_pix_for_chip_distortions(self, xsca, ysca, margin=1000):
+
+        return (
+            (-margin < xsca)
+            & (xsca < self.naxis1 + margin)
+            & (-margin < ysca)
+            & (ysca < self.naxis2 + margin)
+        )
+
+    def apply_chip_distortion(self, xsca, ysca, sca):
+        """
+        Returns the distorted SCA position [pixel] for a given reference position
+        in the SCA [pixel]
+        Input: xsca, ysca are pre-flight SCA position, in px, in detector plane (SCA)
+        Output: xsca_dist, ysca_dist are the distorted in-flight SCA position, in px
+        """
+        if (
+            (self.chip_distortion is not None)
+            and ("xdist_ij_coeff" in self.chip_distortion[sca])
+            and ("ydist_ij_coeff" in self.chip_distortion[sca])
+        ):
+            ### Use the 2D polynomial distortion coefficients, if available
+            xsca, ysca = np.atleast_1d(xsca), np.atleast_1d(ysca)
+            xsca_dist = np.zeros(xsca.shape) * np.nan
+            ysca_dist = np.zeros(ysca.shape) * np.nan
+            cond = self.get_valid_pix_for_chip_distortions(xsca=xsca, ysca=ysca)
+            xsca_dist[cond] = (
+                polyval2d(
+                    (xsca[cond] - self.crpix1) / self.naxis1,
+                    (ysca[cond] - self.crpix2) / self.naxis2,
+                    self.chip_distortion[sca]["xdist_ij_coeff"],
+                )
+                * self.naxis1
+                + self.crpix1
+            )
+            ysca_dist[cond] = (
+                polyval2d(
+                    (xsca[cond] - self.crpix1) / self.naxis1,
+                    (ysca[cond] - self.crpix2) / self.naxis2,
+                    self.chip_distortion[sca]["ydist_ij_coeff"],
+                )
+                * self.naxis2
+                + self.crpix2
+            )
+        elif (
+            (self.chip_distortion is not None)
+            and ("Aff_coeff" in self.chip_distortion[sca])
+            and ("dpx_coeff" in self.chip_distortion[sca])
+        ):
+            ### Use the Affine distortion coefficients, if available
+            xsca_dist, ysca_dist = chip_affine(
+                xsca,
+                ysca,
+                aff=np.array(self.chip_distortion[sca]["Aff_coeff"]),
+                d_px=np.array(self.chip_distortion[sca]["dpx_coeff"]),
+                crpix=self.crpix1,
+            )
+        else:
+            warnings.warn(
+                f"No distortion coefficients found for SCA {sca}. Returning input positions."
+            )
+            xsca_dist, ysca_dist = xsca, ysca
+
+        return xsca_dist, ysca_dist
+
+    def remove_chip_distortion(self, xsca, ysca, sca):
+        """
+        Returns the undistorted SCA position [pixel] for a given distorted position
+        in the SCA [pixel]
+        Input: xsca, ysca are distorted SCA position, in px, in detector plane (SCA)
+        Output: xsca_undist, ysca_undist are the undistorted pre-flight SCA position, in px
+        """
+        if (
+            (self.chip_distortion is not None)
+            and ("xdist_inv_ij_coeff" in self.chip_distortion[sca])
+            and ("ydist_inv_ij_coeff" in self.chip_distortion[sca])
+        ):
+            ### Use the 2D polynomial distortion coefficients, if available
+            xsca, ysca = np.atleast_1d(xsca), np.atleast_1d(ysca)
+            xsca_undist = np.zeros(xsca.shape) * np.nan
+            ysca_undist = np.zeros(ysca.shape) * np.nan
+            cond = self.get_valid_pix_for_chip_distortions(xsca=xsca, ysca=ysca)
+            xsca_undist[cond] = (
+                polyval2d(
+                    (xsca[cond] - self.crpix1) / self.naxis1,
+                    (ysca[cond] - self.crpix2) / self.naxis2,
+                    self.chip_distortion[sca]["xdist_inv_ij_coeff"],
+                )
+                * self.naxis1
+                + self.crpix1
+            )
+            ysca_undist[cond] = (
+                polyval2d(
+                    (xsca[cond] - self.crpix1) / self.naxis1,
+                    (ysca[cond] - self.crpix2) / self.naxis2,
+                    self.chip_distortion[sca]["ydist_inv_ij_coeff"],
+                )
+                * self.naxis2
+                + self.crpix2
+            )
+        elif (
+            (self.chip_distortion is not None)
+            and ("Aff_coeff" in self.chip_distortion[sca])
+            and ("dpx_coeff" in self.chip_distortion[sca])
+        ):
+            ### Use the Affine distortion coefficients, if available
+            xsca_undist, ysca_undist = chip_affine_inverse(
+                xsca,
+                ysca,
+                aff=np.array(self.chip_distortion[sca]["Aff_coeff"]),
+                d_px=np.array(self.chip_distortion[sca]["dpx_coeff"]),
+                crpix=self.crpix1,
+            )
+        else:
+            warnings.warn(
+                f"No distortion coefficients found for SCA {sca}. Returning input positions."
+            )
+            xsca_undist, ysca_undist = xsca, ysca
+
+        return xsca_undist, ysca_undist
+
+    def convert_sca_to_mpa(self, xsca, ysca, sca, distortion=True):
         """
         Returns MPA position [mm] for reference position in the SCA [pixel]
         Input: xsca, ysca are source position, in px, in detector plane (SCA)
         Output: xmpa, ympa are source position, in mm, in focal plane (MPA)
         """
-        if self.old_format:
-            dx = xsca - self.crpix1
-        else:
-            dx = (xsca - self.crpix1) * -1
+        if distortion:
+            xsca, ysca = self.remove_chip_distortion(
+                xsca=xsca, ysca=ysca, sca=sca
+            )
+
+        dx = (xsca - self.crpix1) * -1
         dy = ysca - self.crpix2
 
-        # Rotation terms might be needed here
         xoff = dx / self.plate_scale
         yoff = dy / self.plate_scale
 
@@ -294,41 +306,41 @@ class RomanDetectorCoordinates:
 
         return xmpa, ympa
 
-    def convert_mpa_to_sca(self, xmpa, ympa, sca=None):
+    def convert_mpa_to_sca(self, xmpa, ympa, sca, distortion=True):
         """
         Returns SCA position [pixel] for reference position in the MPA [mm]
         Input: xmpa, ympa are source position, in px, in detector plane (SCA)
         Output: xfpa, yfpa are source position, in deg, in focal plane (FPA)
         """
-        if sca is None:
-            sca = self.match_pos_to_sca(xmpa=xmpa, ympa=ympa)
-
         xcen, ycen = self.get_sca_center(sca=sca)
         xoff = xmpa - xcen
         yoff = ympa - ycen
 
-        # Rotation terms might be needed here
         xrot = xoff * self.plate_scale
         yrot = yoff * self.plate_scale
 
-        if self.old_format:
-            xsca = xrot + self.crpix1
-        else:
-            xsca = -xrot + self.crpix1
+        xsca = -xrot + self.crpix1
         ysca = yrot + self.crpix2
+
+        if distortion:
+            xsca, ysca = self.apply_chip_distortion(
+                xsca=xsca, ysca=ysca, sca=sca
+            )
 
         return xsca, ysca
 
-    def convert_sca_to_fpa(self, xsca, ysca, sca):
+    def convert_sca_to_fpa(self, xsca, ysca, sca, distortion=True):
         """
         Returns FPA position [degree] for reference position in the SCA [px]
         Input: xsca, ysca are source position, in px, in detector plane (SCA)
         Output: xfpa, yfpa are source position, in deg, in focal plane (FPA)
         """
-        if self.old_format:
-            dx = xsca - self.crpix1
-        else:
-            dx = (xsca - self.crpix1) * -1
+        if distortion:
+            xsca, ysca = self.remove_chip_distortion(
+                xsca=xsca, ysca=ysca, sca=sca
+            )
+
+        dx = (xsca - self.crpix1) * -1
         dy = ysca - self.crpix2
 
         xcen, ycen = self.get_sca_center(sca=sca)
@@ -337,25 +349,23 @@ class RomanDetectorCoordinates:
 
         return xfpa, yfpa
 
-    def convert_fpa_to_sca(self, xfpa, yfpa, sca=None):
+    def convert_fpa_to_sca(self, xfpa, yfpa, sca, distortion=True):
         """
         Returns SCA position [pixel] for reference position in the FPA [degree]
         Input: xfpa, yfpa are source position, in deg, in focal plane (FPA)
         Output: xsca, ysca are source position, in px, in detector plane (SCA)
         """
-        if sca is None:
-            xmpa, ympa = self.convert_fpa_to_mpa(xfpa=xfpa, yfpa=yfpa)
-            sca = self.match_pos_to_sca(xmpa=xmpa, ympa=ympa)
-
         xcen, ycen = self.get_sca_center(sca=sca)
         dx = (xfpa * 3600 / self.pixel_scale) - (xcen * self.plate_scale)
         dy = (yfpa * 3600 / self.pixel_scale) - (ycen * self.plate_scale)
 
-        if self.old_format:
-            xsca = dx + self.crpix1
-        else:
-            xsca = -dx + self.crpix1
+        xsca = -dx + self.crpix1
         ysca = dy + self.crpix2
+
+        if distortion:
+            xsca, ysca = self.apply_chip_distortion(
+                xsca=xsca, ysca=ysca, sca=sca
+            )
 
         return xsca, ysca
 
@@ -417,3 +427,26 @@ def transform_wl(wl, wl_reference, kind, inverse=False):
             return 10**wl * wl_reference
     else:
         raise Exception("Invalid kind provided: choose from 'linear' or 'log'.")
+
+
+def chip_affine(x, y, aff, d_px, crpix):
+    """
+    Affine transformation
+    """
+    u, v = x - crpix, y - crpix
+    return (
+        crpix + aff[0, 0] * u + aff[0, 1] * v + d_px[0],
+        crpix + aff[1, 0] * u + aff[1, 1] * v + d_px[1],
+    )
+
+
+def chip_affine_inverse(x, y, aff, d_px, crpix):
+    """
+    Inverse affine transformation
+    """
+    u, v = x - crpix - d_px[0], y - crpix - d_px[1]
+    det = aff[0, 0] * aff[1, 1] - aff[0, 1] * aff[1, 0]
+    return (
+        crpix + (aff[1, 1] * u - aff[0, 1] * v) / det,
+        crpix + (-aff[1, 0] * u + aff[0, 0] * v) / det,
+    )
