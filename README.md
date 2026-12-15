@@ -4,7 +4,7 @@ This repository serves the WFI grism and prism optical model as it is defined fo
 ## Important Notes
 - This is a fork of the optical model codebase used by the official GDPS pipeline provided here for a wider, general-purpose use through this git repo. While the maintainers of this repo will make an active effort to keep this repo up-to-date the official pipeline versions supersede what is provided in this repo.
 
-This codebase was developed as part of the Roman Science Support Center (SSC) at IPAC, Caltech with key inputs provided by N. Padmanabhan (GRS PIT).
+This codebase was developed as part of the Roman Science Support Center (SSC) at IPAC, Caltech with key inputs provided by N. Padmanabhan (GRS PIT, Yale University).
 
 ## Installation
 You can install this package with `pip` as follows:
@@ -43,9 +43,9 @@ For a given on-sky source position (`src_ra`,`src_dec`) and a defined target WFI
     fpa_x, fpa_y = model.coords.calculate_fpa_pos(
         ra=src_ra,
         dec=src_dec,
-        target_ra=ptg_ra,
-        target_dec=ptg_dec,
-        pa_aperture=ptg_pa,
+        pointing_ra=ptg_ra,
+        pointing_dec=ptg_dec,
+        pointing_pa=ptg_pa,
         va_scale_factor=1,
     )
     trace_info = model.get_beam_trace(xref_fpa=fpa_x, yref_fpa=fpa_y)

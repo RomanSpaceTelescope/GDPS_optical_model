@@ -91,7 +91,7 @@ class RomanDetectorCoordinates:
         return sca_polygons
 
     def calculate_fpa_pos(
-        self, ra, dec, target_ra, target_dec, pa_aperture, va_scale_factor
+        self, ra, dec, pointing_ra, pointing_dec, pointing_pa, va_scale_factor
     ):
         """
         Calculates the FPA (Focal Plane Array) position for a given sky coordinate (RA, Dec)
@@ -103,12 +103,12 @@ class RomanDetectorCoordinates:
             Right Ascension of the target in degrees.
         dec : float
             Declination of the target in degrees.
-        target_ra : float
-            RA of the target in degrees.
-        target_dec : float
-            Dec of the target in degrees.
-        pa_aperture : float
-            Position angle of the aperture in degrees.
+        pointing_ra : float
+            RA of the pointing in degrees.
+        pointing_dec : float
+            Dec of the pointing in degrees.
+        pointing_pa : float
+            Position angle of the pointing in degrees.
         va_scale_factor : float
             Velocity aberration scale factor from meta.velocity_aberration.scale_factor.
 
@@ -121,9 +121,9 @@ class RomanDetectorCoordinates:
         return sky_to_field(
             ra=ra,
             dec=dec,
-            target_ra=target_ra,
-            target_dec=target_dec,
-            pa_aperture=pa_aperture,
+            pointing_ra=pointing_ra,
+            pointing_dec=pointing_dec,
+            pointing_pa=pointing_pa,
             va_scale_factor=va_scale_factor,
         )
 

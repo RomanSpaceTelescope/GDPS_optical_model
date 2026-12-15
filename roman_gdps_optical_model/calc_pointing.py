@@ -19,7 +19,7 @@ measured).
 
 -------------
 File: calc_pointing.py
-Author: N. Padmanabhan
+Author: N. Padmanabhan (GRS PIT, Yale University)
 """
 
 import numpy as np
@@ -126,7 +126,7 @@ def wfi_cen_pointing(
     ra_v1,
     dec_v1,
     pa_v3,
-    k,
+    va_scale_factor,
     *,
     v2_ref=WFI_CEN_INFLIGHT_20261013["v2_ref"],
     v3_ref=WFI_CEN_INFLIGHT_20261013["v3_ref"],
@@ -140,7 +140,7 @@ def wfi_cen_pointing(
     ra_v1, dec_v1, pa_v3 : float
         [deg] ``meta.pointing`` keywords of the exposure's SCA 2 (WFI02) file: sky position of the
         boresight V1 and the PA (East of North) of +V3 there.
-    k : float
+    va_scale_factor : float
         Velocity-aberration scale. Cal 1.2.0: ``meta.velocity_aberration.scale_factor``.
         **Cal 1.0.x: 1.0** (their V1 keywords already carry a rigid de-aberration; see the module
         docstring). Required, so the choice is explicit.
@@ -170,7 +170,7 @@ def wfi_cen_pointing(
     if parity not in (1, -1):
         raise ValueError(f"parity must be +1 or -1, got {parity!r}")
     M = _attitude(ra_v1, dec_v1, pa_v3)
-    p0 = M @ _body_unit_scaled(v2_ref, v3_ref, k)
+    p0 = M @ _body_unit_scaled(v2_ref, v3_ref, va_scale_factor)
     t = M @ _y_idl_tangent(v2_ref, v3_ref, v3_idl_y_angle)
     t = t - (t @ p0) * p0
     n, e = _north_east(p0)
@@ -180,25 +180,29 @@ def wfi_cen_pointing(
         "target_ra": float(ra),
         "target_dec": float(dec),
         "pa_aperture": float(pa_y),
-        "fpa_scale": 1.0 / float(k),
-        "k": float(k),
+        "fpa_scale": 1.0 / float(va_scale_factor),
+        "va_scale_factor": float(va_scale_factor),
         "parity": int(parity),
     }
 
 
-def sky_to_field(ra, dec, target_ra, target_dec, pa_aperture, va_scale_factor):
+def sky_to_field(
+    ra, dec, pointing_ra, pointing_dec, pointing_pa, va_scale_factor
+):
     """Field-frame position (x, y) [deg] of true sky positions (ra, dec) [deg].
 
     Gnomonic about WFI_CEN, +y along +Y_idl, x at PA(+Y_idl) + 90 deg, times 1/k.
 
-    NOTE: `target_ra`, `target_dec`, `pa_aperture` must match that of WFI_CEN.
-    In case of a custom target_aperture, use `wfi_cen_pointing()` to calculate the
+    NOTE: `pointing_ra`, `pointing_dec`, `pointing_pa` must match the `target_ra`,
+    `target_dec`, `pa_aperture` of WFI_CEN.
+
+    In case of a custom pointing_pa, use `wfi_cen_pointing()` to calculate the
     WFI_CEN `target_ra`, `target_dec`, and `pa_aperture` values.
     """
     u = _unit(np.asarray(ra, float), np.asarray(dec, float)).reshape(3, -1)
-    p0 = _unit(target_ra, target_dec)
+    p0 = _unit(pointing_ra, pointing_dec)
     n, e = _north_east(p0)
-    pa = np.deg2rad(pa_aperture)
+    pa = np.deg2rad(pointing_pa)
     x, y = _gnomonic(u, p0, np.cos(pa) * n + np.sin(pa) * e)
     s = 1.0 / va_scale_factor
     shape = np.shape(ra)
@@ -206,15 +210,20 @@ def sky_to_field(ra, dec, target_ra, target_dec, pa_aperture, va_scale_factor):
 
 
 def v2v3_to_field(
-    v2, v3, *, v2_ref=1686.548, v3_ref=-1014.664, v3_idl_y_angle=-60.14113
+    v2,
+    v3,
+    *,
+    v2_ref=WFI_CEN_INFLIGHT_20261013["v2_ref"],
+    v3_ref=WFI_CEN_INFLIGHT_20261013["v3_ref"],
+    v3_idl_y_angle=WFI_CEN_INFLIGHT_20261013["v3_idl_y_angle"],
 ):
     """
     Field-frame position (x, y) [deg] of telescope angles (V2, V3) [arcsec], with no attitude.
 
     Gnomonic about u(V2Ref, V3Ref) in the body frame, +y along the exact +Y_idl tangent, x = y x
-    (centre). For a star at telescope angles (V2, V3) in an exposure with scale k, this equals
-    ``sky_to_field`` of its true sky position to < 0.1 mas over the field (the k scale about V1 and
-    the 1/k about WFI_CEN differ only at higher order in the angles). The gwcs check uses this:
+    (centre). For a star at telescope angles (V2, V3) in an exposure with velocity aberration scale k,
+    this equals ``sky_to_field`` of its true sky position to < 0.1 mas over the field (the k scale about
+    V1 and the 1/k about WFI_CEN differ only at higher order in the angles). The gwcs check uses this:
     detector pixel -> (V2, V3) from the file's gwcs -> here, against pixel -> sky -> ``sky_to_field``.
     """
     u = _unit(
