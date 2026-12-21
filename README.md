@@ -1,10 +1,16 @@
 # GDPS Optical Model
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25501276.svg)](https://doi.org/10.5281/zenodo.25501276)
+
 This repository serves the WFI grism and prism optical model as it is defined for the Roman Science Support Center (SSC) Grism/prism Data Processing System (GDPS) pipeline.
 
 ## Important Notes
-- This is a fork of the optical model codebase used by the official GDPS pipeline provided here for a wider, general-purpose use through this git repo. While the maintainers of this repo will make an active effort to keep this repo up-to-date the official pipeline versions supersede what is provided in this repo.
+This is a fork of the optical model codebase used by the official GDPS pipeline provided here for a wider, general-purpose use through this git repo. While the maintainers of this repo will make an active effort to keep this repo up-to-date the official pipeline versions supersede what is provided in this repo.
 
 This codebase was developed as part of the Roman Science Support Center (SSC) at IPAC, Caltech with key inputs provided by N. Padmanabhan (GRS PIT, Yale University).
+
+#### Citing this repository
+The release versions of this repository are tagged with a Zenodo record and users should include a reference to it in any publications that make use of this optical model codebase. The DOI reference is included at the top of this README.
 
 ## Installation
 You can install this package with `pip` as follows:
